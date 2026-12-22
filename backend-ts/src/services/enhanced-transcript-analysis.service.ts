@@ -4,6 +4,7 @@ import { getOpportunityDetectorService } from './opportunity-detector.service';
 import axios from "axios";
 import jwt from "jsonwebtoken";
 import { TRANSCRIPT_PROMPT } from '../prompts/transcript-analysis';
+import { transcriptDemo } from './transcript-demo.fixture';
 import OpenAI from "openai";
 import * as XLSX from 'xlsx';
 
@@ -13,11 +14,10 @@ import * as XLSX from 'xlsx';
  * No Python backend required!
  */
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
 export class EnhancedTranscriptAnalysisService {
-  private openai = getOpenAIService();
+  private get openai() {
+    return getOpenAIService();
+  }
   private opportunityDetector = getOpportunityDetectorService();
   private readonly searchBaseUrl = (
     process.env.SALES_INTELLIGENCE_API_URL ||
@@ -183,16 +183,14 @@ async analyzeTranscript(params: {
   dealId?: string;
   accountId?: string;
   accessToken?: string;
-}) {
-  console.log("🚀 Starting enhanced transcript analysis...");
-
-  const results: any = {
-    timestamp: new Date().toISOString(),
-    transcriptLength: params.transcriptText.length,
-    wordCount: params.transcriptText.split(/\s+/).length,
-  };
-
-  console.log("🎯 Step 1/4: Running opportunity detection...");
+}): Promise<{ data?: any; error?: string; details?: string }> {
+  const transcriptText = params.transcriptText.trim();
+  if (!transcriptText) {
+    return { error: 'Transcript is empty. Provide a transcript to analyze.' };
+  }
+  if (process.env.MOCK_LLM === 'true' || process.env.MOCK_LLM === '1') {
+    return transcriptDemo(transcriptText);
+  }
 
   try {
     const accessToken = params.accessToken;
@@ -277,7 +275,8 @@ ${opportunities}
       { role: "user", content: combinedUserMessage.trim() },
     ];
 
-    const response = await openai.responses.create({
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const response = await client.responses.create({
       model: "gpt-5",
       input: finalPrompt as any,
     });

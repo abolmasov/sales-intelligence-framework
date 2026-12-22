@@ -20,7 +20,9 @@
     "test:coverage": "vitest run --coverage",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "ts-node --transpile-only src/scripts/seed-demo-meetings.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "demo:transcript": "ts-node --transpile-only src/scripts/demo-transcript.ts",
+    "test:transcript-demo": "node --test scripts/demo-transcript.smoke.cjs"
   },
   "prisma": {
     "seed": "ts-node --transpile-only src/scripts/seed-demo-meetings.ts"

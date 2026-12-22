@@ -4,6 +4,45 @@ Portfolio project demonstrating how to build **AI-native sales intelligence** en
 
 Repository: [github.com/abolmasov/sales-intelligence-framework](https://github.com/abolmasov/sales-intelligence-framework)
 
+## Try the transcript analysis without API keys
+
+[![Offline demo check](https://github.com/abolmasov/sales-intelligence-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/abolmasov/sales-intelligence-framework/actions/workflows/ci.yml)
+
+A fictional buyer asks for a workshop outline and a 90-day plan. The demo runs the project's transcript-analysis service against that [synthetic discovery call](backend-ts/sample-data/demo-discovery-transcript.txt) and prints a structured summary, action items, and pursuit brief.
+
+From a checkout, use Node.js 22+ and run:
+
+```bash
+cd backend-ts
+npm ci --ignore-scripts
+MOCK_LLM=true npm run --silent demo:transcript
+```
+
+PowerShell: set `$env:MOCK_LLM = 'true'` on its own line, then run `npm run --silent demo:transcript`. No database, Docker, or API credentials are needed for this command.
+
+**Sample output (excerpt):**
+
+```json
+{
+  "mode": "mock-fixture",
+  "transcriptSummary": "Meridian wants a phased service-desk AI roadmap to reduce manual routing and improve knowledge-base use. Casey requested a workshop outline and a sample 90-day pilot plan.",
+  "nextSteps": [
+    "Demo Seller: send a workshop outline.",
+    "Demo Seller: send a sample 90-day pilot plan."
+  ]
+}
+```
+
+A [58-second video](docs/sales-intelligence-offline-walkthrough.mp4) and [written walkthrough](docs/transcript-demo-walkthrough.md) show the input, command, result, and behavior when the transcript is incomplete. The offline path uses a deterministic fixture for this sample, not live model inference or arbitrary transcript analysis. The smoke test runs the same entry point with API keys unset: `npm run test:transcript-demo`.
+
+| What you want to try | What it needs |
+|---|---|
+| Synthetic transcript demo above | Node.js and installed dependencies only |
+| Full web app and seeded examples | Node.js and PostgreSQL; see setup below |
+| Live analysis of your own transcript | OpenAI configuration and the app's authenticated analysis flow |
+| Calendar, CRM, web enrichment, or internal retrieval | Credentials and configuration for the selected integration (Microsoft Graph, Salesforce, Tavily, or the internal search service) |
+
+
 ---
 
 ## Problem & product thesis
@@ -103,7 +142,7 @@ docker compose up -d postgres
 
 # 2) Backend
 cd backend-ts
-cp .env.example .env    # MOCK_LLM=true works without OpenAI
+cp .env.example .env    # See the table above for the scope of offline mode
 npm ci
 npx prisma generate
 npx prisma migrate deploy
@@ -122,7 +161,7 @@ npm start               # http://localhost:3000
 | Variable | Notes |
 |----------|--------|
 | `URL` / `DATABASE_URL` | Postgres URL (matches `docker-compose.yml`) |
-| `MOCK_LLM=true` | Deterministic demo LLM responses, no API spend |
+| `MOCK_LLM=true` | Deterministic responses on supported demo paths; other optional connectors are configured separately |
 | `OPENAI_API_KEY` | Required when `MOCK_LLM` is false |
 | `JWT_SECRET` | Session signing for local dev |
 | `TAVILY_API_KEY` | Optional research |
@@ -136,11 +175,11 @@ npm run setup:backend && npm run setup:frontend
 
 ---
 
-## End-to-end demo (synthetic transcript)
+## Explore the seeded web app
 
 1. Run seed (`npm run db:seed`) — creates fictional accounts **NovaPay**, **Helios**, **Meridian** and a sample transcript.
 2. Open the app → **Meetings** / calendar views → select the past **Meridian** meeting.
-3. Run **Transcript analysis** agent (or open existing seeded analysis).
+3. Open the existing seeded analysis. In mock mode, run the **Transcript analysis** agent only with the bundled synthetic transcript.
 4. Review generated action items and pursuit-oriented fields — all from `backend-ts/sample-data/demo-discovery-transcript.txt`.
 
 No real customer names or employer-specific data are included in sample files.
@@ -150,7 +189,7 @@ No real customer names or employer-specific data are included in sample files.
 ## Testing strategy
 
 - **Backend:** Vitest + Supertest with Prisma and external services mocked (`backend-ts/src/test/mocks.ts`, per-route mocks).
-- **CI:** Lint, TypeScript `--noEmit`, unit/route tests; frontend production build.
+- **CI:** Lint, TypeScript `--noEmit`, unit/route tests, frontend production build, and an independent no-key transcript demo smoke job.
 - **Local:** `cd backend-ts && npm test` with `MOCK_LLM=true`.
 
 Tests do **not** call OpenAI or live Microsoft APIs.
@@ -159,7 +198,7 @@ Tests do **not** call OpenAI or live Microsoft APIs.
 
 ## Design decisions
 
-1. **Direct LLM calls** with JSON response format for structured steps — simpler than maintaining embeddings pipelines for this domain.
+1. **Direct LLM calls for transcript synthesis.** A meeting transcript and its immediate deal context fit in a request, so this step does not need a standing embeddings index. Optional retrieval is for cross-deal proof points, not a prerequisite for the fixture. The trade-off: long or multi-meeting histories need segmentation and targeted retrieval, and a JSON-shaped response alone does not establish factual grounding.
 2. **Job table + polling** for long workflows instead of requiring SQS/Lambda for local demos.
 3. **Optional connectors** behind env flags so the core UX runs with Postgres + mock LLM only.
 4. **Shared TypeScript types** in `shared/` for workspace/analysis shapes used by UI and API.
@@ -174,11 +213,20 @@ Tests do **not** call OpenAI or live Microsoft APIs.
 | Tavily (optional) | $0–20 |
 | Postgres (local Docker) | $0 |
 | Hosted DB (optional Neon/Supabase) | $0–25 |
-| **Total local portfolio** | **~$0–50** |
+| **Offline transcript demo** | **$0 in API or hosted database fees** |
+| **Illustrative live tier, all paid options enabled** | **$30–125** |
 
 Compare to enterprise sales intelligence SaaS at five–six figures ACV — this repo is meant to show **build patterns**, not replicate every enterprise feature.
 
 ---
+
+## What a multi-tenant deployment still needs
+
+This is a local-first portfolio implementation, not a multi-tenant SaaS. Before hosting it for multiple companies:
+
+1. Scope meetings, deals, jobs, files, and retrieval to a tenant identity verified on every request; test cross-tenant denial in API and worker paths.
+2. Separate connector credentials per tenant, define transcript retention and deletion, and redact logs and traces.
+3. Add tenant quotas, audit logs, and queue retry/idempotency controls; run live model and integration evaluations before making reliability claims.
 
 ## Roadmap
 

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { mkdtempSync, rmSync, writeFileSync } = require('node:fs');
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
@@ -34,8 +34,12 @@ test('incomplete or blank input fails without fabricating action items', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sales-transcript-'));
   try {
     const file = join(dir, 'incomplete.txt');
+    const complete = readFileSync('sample-data/demo-discovery-transcript.txt', 'utf8');
+    const threeAnchors = complete.split(/\r?\n/).filter((line) => /\[00:(02:10|08:00|09:15)\]/.test(line)).join('\n');
     for (const [input, expected] of [
       ['SYNTHETIC DISCOVERY CALL — Meridian Retail Group', /requires the complete bundled synthetic transcript/],
+      [threeAnchors, /requires the complete bundled synthetic transcript/],
+      [complete.replace('Meridian Retail Group', 'Different Retail Group'), /requires the complete bundled synthetic transcript/],
       ['   \n', /Transcript is empty/],
     ]) {
       writeFileSync(file, input);

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 /**
  * Deterministic fixture for the bundled synthetic discovery call.
  * This is not a general-purpose parser or a model evaluation.
@@ -5,12 +7,12 @@
 const missing = '[Not enough information]';
 
 export function transcriptDemo(text: string) {
-  const utterances = text.split(/\r?\n/).map((line) => line.trim());
-  const workshopRequest = '[00:08:00] Casey Morgan: Budget is approved for Q2–Q3 if we can show a pilot ROI in ninety days. Send a workshop outline and a sample ninety-day plan.';
-  const ownerCommitment = '[00:09:15] Demo Seller: Will do—we will use this transcript to generate action items, stakeholder questions, and a draft pursuit brief for your review.';
-  const routingSignal = '[00:02:10] Riley Chen: We handle about 12,000 incidents per month across US and EU. Routing is manual for roughly 35% of tickets. Our knowledge base exists but content is stale, so analysts ignore it.';
-
-  if (![workshopRequest, ownerCommitment, routingSignal].every((line) => utterances.includes(line))) {
+  // Pin the entire synthetic fixture, permitting CRLF and surrounding whitespace.
+  // Change this digest only when sample-data/demo-discovery-transcript.txt and
+  // its corresponding deterministic output are intentionally updated together.
+  const normalized = text.trim().replace(/\r\n/g, '\n');
+  const digest = createHash('sha256').update(normalized, 'utf8').digest('hex');
+  if (digest !== '054eabe89f003e2bf7b310acc6cf47b126fa27763b76a4569c613cc47f66d1c4') {
     return { error: 'Offline demo requires the complete bundled synthetic transcript. No action items were generated.' };
   }
 
